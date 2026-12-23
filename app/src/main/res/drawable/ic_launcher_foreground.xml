@@ -1,0 +1,50 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    
+    <!-- Outer Technological Cyber-Ring (Futuristic 2026 TV Halo) -->
+    <path
+        android:strokeColor="#10B981"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M 54,20 A 34,34 0 1,1 53.9,20" />
+        
+    <path
+        android:strokeColor="#00F2FE"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M 28,40 A 30,30 0 0,1 80,40" />
+
+    <path
+        android:strokeColor="#FF004E"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M 80,68 A 30,30 0 0,1 28,68" />
+
+    <!-- Sleek Neon 2026 TV Outer Screen Frame -->
+    <path
+        android:fillColor="#151A2C"
+        android:pathData="M 24,32 C 24,28 28,24 32,24 L 76,24 C 80,24 84,28 84,32 L 84,76 C 84,80 80,84 76,84 L 32,84 C 28,84 24,80 24,76 Z" />
+
+    <path
+        android:strokeColor="#FF0033"
+        android:strokeWidth="2"
+        android:pathData="M 28,34 C 28,31 31,28 34,28 L 74,28 C 77,28 80,31 80,34 L 80,74 C 80,77 77,80 74,80 L 34,80 C 31,80 28,77 28,74 Z" />
+
+    <!-- Elegant Glossy Glassplay Overlay -->
+    <path
+        android:fillColor="#25FFFFFF"
+        android:pathData="M 28,34 C 28,31 31,28 34,28 L 74,28 C 77,28 80,31 80,34 L 54,54 Z" />
+
+    <!-- Center Play Button (Neon Core) -->
+    <path
+        android:fillColor="#FF0033"
+        android:pathData="M47,38.5 L67,51 L47,63.5 Z" />
+
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M48,42 L59,51 L48,60 Z" />
+
+</vector>

@@ -1,0 +1,6 @@
+{
+  "name": "SmartTube TV",
+  "description": "YouTube-এর সব ফিচার এবং বিল্ট-ইন অ্যাড ব্লকিং সহ গুগল ও অ্যান্ড্রয়েড টিভির জন্য একটি মডার্ন ইউটিউব প্লেয়ার।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
