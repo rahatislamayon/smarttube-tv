@@ -1,9 +1,14 @@
 package com.example
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.webkit.*
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -68,7 +73,6 @@ object AdBlocker {
         "pagead2.googlesyndication.com",
         "pubads.g.doubleclick.net",
         "securepubads.g.doubleclick.net",
-        "ytimg.com/shared/config",
         "/get_midroll_info",
         "ad_type=",
         "ad_tag="
@@ -118,9 +122,6 @@ class Trans(val isBangla: Boolean) {
     val navMusic = if (isBangla) "মিউজিক" else "Music"
     val settingsHeader = if (isBangla) "সেটিংস সমূহ" else "SETTINGS"
     val settingsHeaderShort = if (isBangla) "সেটিংস" else "Settings"
-    val desktopViewTitle = if (isBangla) "ডেস্কটপ মোড" else "Desktop Agent"
-    val desktopViewSubActive = if (isBangla) "ডেস্কটপ ভিউ সক্রিয়" else "PC Experience Active"
-    val desktopViewSubInactive = if (isBangla) "মোবাইল ভিউ সক্রিয়" else "Mobile Compact View"
     val adBlockTitle = if (isBangla) "অ্যাড ব্লকার" else "Ad Blocker"
     val adBlockSubActive = if (isBangla) "ব্লকার সক্রিয় আছে" else "Engine Protective Active"
     val adBlockSubInactive = if (isBangla) "ব্লকার বন্ধ আছে" else "Filtering Disabled"
@@ -135,8 +136,6 @@ class Trans(val isBangla: Boolean) {
     val adHeaderInactive = if (isBangla) "নিরাপত্তা বন্ধ" else "PROTECTION OFF"
     val blockedAdsCountText = if (isBangla) "আটকানো বিজ্ঞাপন: " else "Blocked Network: "
     val visualBlockedAdsCountText = if (isBangla) "অদৃশ্য করা এলিমেন্ট: " else "Visual Cleanup: "
-    val cinemaFullscreenText = if (isBangla) "সিনেমা ফুলস্ক্রিন" else "Cinema Screen"
-    val exitFullscreenText = if (isBangla) "ফুলস্ক্রিন থেকে ফিরুন" else "Exit Cinema"
     val guideHeader = if (isBangla) "রিমোট কন্ট্রোল গাইড" else "REMOTE CONTROL GUIDE"
     val guideKeyDpad = if (isBangla) "D-Pad / নেভিগেশন" else "D-Pad / Navigation"
     val guideKeyDpadDesc = if (isBangla) "মেনু এবং ভিডিওর মধ্যে চলাচলের জন্য" else "Navigate between menus and videos"
@@ -144,8 +143,6 @@ class Trans(val isBangla: Boolean) {
     val guideKeyOkDesc = if (isBangla) "নির্বাচন বা ভিডিও প্লে করতে" else "Select item or play video"
     val guideKeyBack = if (isBangla) "Back / ফিরে যান" else "Back Button"
     val guideKeyBackDesc = if (isBangla) "পিছনে যেতে বা প্লেয়ার কমাতে" else "Go back or minimize player"
-    val guideDesktopView = if (isBangla) "ডেস্কটপ ভিউ" else "Desktop View"
-    val guideDesktopViewDesc = if (isBangla) "কম্পিউটারের মত ভার্সন ব্যবহার করতে" else "Experience PC layout on TV"
     val closeBtn = if (isBangla) "বন্ধ করুন" else "CLOSE GUIDE"
 
     companion object {
@@ -159,49 +156,238 @@ class Trans(val isBangla: Boolean) {
                         
                         if (adShowing && video) {
                             video.currentTime = video.duration || 999;
-                        }
-                        if (skipBtn) {
-                            skipBtn.click();
+                            if (skipBtn) skipBtn.click();
                         }
                         
-                        // Enhanced Visual Ad Removal
+                        // Enhanced Visual Ad Removal & Parent Collapsing
                         const adSelectors = [
-                            'ytm-promoted-video-renderer', 
-                            '#player-ads', 
-                            '#masthead-ad', 
-                            '#header-ad',
-                            '.ytd-player-legacy-ad-renderer',
-                            '.ytp-ad-overlay-container',
-                            'ytm-companion-ad-renderer',
-                            'ytm-ad-slot'
+                            'ytm-promoted-video-renderer', '#player-ads', '#masthead-ad', '#header-ad',
+                            '.ytd-player-legacy-ad-renderer', '.ytp-ad-overlay-container',
+                            'ytm-companion-ad-renderer', 'ytm-ad-slot', 'ytd-promoted-sparkles-web-renderer',
+                            'ytd-display-ad-renderer', '#panels.ytd-watch-flexy', 'ytm-promoted-item-renderer',
+                            'ytm-survey-overlay-renderer', '.ytp-ad-progress-list', 'ytm-statement-banner-renderer',
+                            'ytm-masthead-ad-v3-renderer', 'ad-slot-renderer', 'ytm-promoted-sparkles-web-renderer'
                         ];
                         adSelectors.forEach(s => {
-                            const el = document.querySelector(s);
-                            if (el) {
+                            const elements = document.querySelectorAll(s);
+                            elements.forEach(el => {
+                                let parent = el.closest('ytm-rich-item-renderer, ytm-item-section-renderer');
+                                if (parent) {
+                                    parent.style.setProperty('display', 'none', 'important');
+                                    parent.style.setProperty('height', '0', 'important');
+                                    parent.style.setProperty('margin', '0', 'important');
+                                    parent.style.setProperty('padding', '0', 'important');
+                                }
                                 el.remove();
                                 if (window.AdBlockerInterface) window.AdBlockerInterface.onVisualAdBlocked();
-                            }
+                            });
                         });
 
-                        // Remove "Try YouTube Premium" and other annoyance popups
-                        var annoyances = [
-                            'ytm-mealbar-promo-renderer',
-                            'ytm-upsell-dialog-renderer',
-                            '#interstitial'
-                        ];
-                        annoyances.forEach(selector => {
-                            var el = document.querySelector(selector);
-                            if (el) el.remove();
-                        });
+                        // Annoyance cleaning
+                        const annoyances = ['ytm-mealbar-promo-renderer', 'ytm-upsell-dialog-renderer', '#interstitial', 'tp-yt-paper-dialog', 'ytd-popup-container', 'ytm-consent-bump-renderer'];
+                        annoyances.forEach(s => document.querySelectorAll(s).forEach(el => el.remove()));
                     } catch (err) {}
                 }
-                
                 if (!window.adBlockerIntervalSet) {
                     window.adBlockerIntervalSet = true;
                     setInterval(checkAndSkipAds, 500);
                 }
             })();
         """
+
+        const val VIDEO_SCALING_SCRIPT = """
+            (function() {
+                function applyFixes() {
+                    const head = document.head || document.getElementsByTagName('head')[0];
+                    const body = document.body || document.getElementsByTagName('body')[0];
+                    if (!head || !body) return;
+                    
+                    try {
+                        const metas = document.getElementsByTagName('meta');
+                        for (let i = metas.length - 1; i >= 0; i--) {
+                            if (metas[i].name === "viewport") {
+                                metas[i].parentNode.removeChild(metas[i]);
+                            }
+                        }
+                        const meta = document.createElement('meta');
+                        meta.name = "viewport";
+                        meta.content = "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover";
+                        head.appendChild(meta);
+                    } catch (e) {}
+
+                    try {
+                        let style = document.getElementById('scaling-fix-style');
+                        if (!style) {
+                            style = document.createElement('style');
+                            style.id = 'scaling-fix-style';
+                            head.appendChild(style);
+                        }
+                        
+                        style.textContent = `
+                            html, body { 
+                                background: #000000 !important; 
+                                color: white !important; 
+                                margin: 0 !important; 
+                                padding: 0 !important; 
+                                width: 100% !important; 
+                                min-width: 100% !important;
+                                min-height: 100vh !important;
+                                overflow-x: hidden !important;
+                                display: block !important;
+                                position: relative !important;
+                                scrollbar-width: none !important;
+                                -webkit-text-size-adjust: 100% !important;
+                            }
+                            html::-webkit-scrollbar, body::-webkit-scrollbar { display: none !important; }
+
+                            /* Zero-flicker ad suppression & Collapsing */
+                            ytm-promoted-video-renderer, ytm-ad-slot, ytm-companion-ad-renderer, 
+                            #player-ads, #masthead-ad, .ytd-player-legacy-ad-renderer, 
+                            .ytp-ad-overlay-container, ytd-promoted-sparkles-web-renderer, 
+                            ytm-mealbar-promo-renderer, ytm-upsell-dialog-renderer,
+                            ytm-promoted-item-renderer, ytm-survey-overlay-renderer,
+                            ytd-display-ad-renderer, .ytp-ad-progress-list,
+                            ytm-statement-banner-renderer, ytm-masthead-ad-v3-renderer,
+                            ad-slot-renderer {
+                                display: none !important;
+                                visibility: hidden !important;
+                                height: 0 !important;
+                                min-height: 0 !important;
+                                max-height: 0 !important;
+                                margin: 0 !important;
+                                padding: 0 !important;
+                                overflow: hidden !important;
+                                pointer-events: none !important;
+                            }
+                            
+                            /* Collapse parent containers of ads */
+                            ytm-rich-item-renderer:has(ytm-ad-slot), 
+                            ytm-item-section-renderer:has(ytm-ad-slot),
+                            ytm-rich-item-renderer:has(ad-slot-renderer),
+                            ytm-item-section-renderer:has(ad-slot-renderer) {
+                                display: none !important;
+                                height: 0 !important;
+                                margin: 0 !important;
+                                padding: 0 !important;
+                            }
+
+                            /* Mobile-specific Visibility Fixes - Critical for Black Screen Fix */
+                            ytd-app, ytm-app, #app, #content, #master-container, ytm-browse, ytm-watch, #page-manager, .player-container, #player-container-id, #movie_player, .html5-video-player, .html5-video-container, ytm-player, .ytm-player-video-container { 
+                                display: block !important; 
+                                visibility: visible !important; 
+                                opacity: 1 !important; 
+                                width: 100% !important;
+                            }
+                            
+                            /* Ensure video surface is visible and not blocked by background */
+                            video, .video-stream, .html5-main-video {
+                                display: block !important;
+                                visibility: visible !important;
+                                opacity: 1 !important;
+                                background: transparent !important;
+                                background-color: transparent !important;
+                                z-index: 1 !important;
+                            }
+                            
+                            #player, #player-container, #player-container-id, .player-container, .html5-video-player, .html5-video-container, #movie_player, ytm-player {
+                                background: transparent !important;
+                                background-color: transparent !important;
+                            }
+
+                            /* Masthead & Navigation Fit */
+                            ytm-masthead, #masthead-container, .ytm-masthead-shared-header {
+                                width: 100% !important;
+                                left: 0 !important;
+                                position: sticky !important;
+                                top: 0 !important;
+                                z-index: 2000 !important;
+                            }
+
+                            /* Prevent horizontal overflow strictly */
+                            * {
+                                max-width: 100% !important;
+                                box-sizing: border-box !important;
+                            }
+                            
+                            /* Video Aspect Ratio Enforcement (16:9) for Mobile */
+                            .player-container, #player-container-id {
+                                width: 100% !important;
+                                aspect-ratio: 16 / 9 !important;
+                                background: transparent !important;
+                            }
+
+                            video {
+                                width: 100% !important;
+                                height: 100% !important;
+                                object-fit: contain !important;
+                            }
+                            
+                            /* Shorts Player Scaling & Centering Fix */
+                            ytm-shorts-player, .reel-video-container, .ytm-shorts-player-video-container, #shorts-container {
+                                height: 100% !important;
+                                width: 100% !important;
+                                display: block !important;
+                                background: transparent !important;
+                            }
+
+                            ytm-shorts-player video, 
+                            .ytm-shorts-player-video-container video,
+                            .reel-video-container video {
+                                width: 100% !important;
+                                height: 100% !important;
+                                object-fit: cover !important;
+                            }
+                            
+                            /* Fix for bottom nav fit */
+                            ytm-pivot-bar-renderer {
+                                width: 100% !important;
+                                bottom: 0 !important;
+                                position: fixed !important;
+                            }
+
+                            /* Ensure no loading screens block content */
+                            #loading-overlay, .ytm-loading-screen, .loading-screen {
+                                display: none !important;
+                            }
+
+                            /* Force touch actions for native YT gestures */
+                            .video-stream, video, .player-container, #player-container-id, .ytm-shorts-player {
+                                touch-action: auto !important;
+                                overscroll-behavior-y: contain !important;
+                            }
+                        `;
+                            
+                            /* Fix for bottom nav fit */
+                            ytm-pivot-bar-renderer {
+                                width: 100% !important;
+                                bottom: 0 !important;
+                                position: fixed !important;
+                            }
+
+                            /* Ensure no loading screens block content */
+                            #loading-overlay, .ytm-loading-screen, .loading-screen {
+                                display: none !important;
+                            }
+
+                            /* Force touch actions for native YT gestures */
+                            .video-stream, video, .player-container, #player-container-id, .ytm-shorts-player {
+                                touch-action: auto !important;
+                                overscroll-behavior-y: contain !important;
+                            }
+                        `;
+                    } catch (err) {}
+                    
+                    window.dispatchEvent(new Event('resize'));
+                }
+                
+                if (!window.scalingFixIntervalSet) {
+                    window.scalingFixIntervalSet = true;
+                    applyFixes();
+                    setInterval(applyFixes, 1000);
+                }
+            })();
+        """
+
     }
 }
 
@@ -209,7 +395,6 @@ class Trans(val isBangla: Boolean) {
 fun HomeFeed(
     isActive: Boolean,
     isAdBlockActive: Boolean,
-    isDesktopAgent: Boolean,
     onAdBlocked: () -> Unit,
     onVisualAdBlocked: () -> Unit,
     onVideoClick: (String) -> Unit,
@@ -218,7 +403,6 @@ fun HomeFeed(
     var backgroundWebView by remember { mutableStateOf<WebView?>(null) }
 
     // User Agent Constants
-    val desktopUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
     val mobileUserAgent = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36"
     
     LaunchedEffect(isActive) {
@@ -231,30 +415,54 @@ fun HomeFeed(
         }
     }
 
-    LaunchedEffect(isDesktopAgent) {
-        backgroundWebView?.let { webView ->
-            webView.settings.userAgentString = if (isDesktopAgent) desktopUserAgent else mobileUserAgent
-            webView.settings.useWideViewPort = isDesktopAgent
-            webView.settings.loadWithOverviewMode = isDesktopAgent
-            webView.reload()
-        }
-    }
-
     AndroidView(
         factory = { ctx ->
-            WebView(ctx).apply {
+            val container = FrameLayout(ctx).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            }
+            val webView = WebView(ctx).apply {
+                setLayerType(View.LAYER_TYPE_HARDWARE, null)
                 onWebViewCreated(this)
                 backgroundWebView = this
                 isFocusable = true
                 isFocusableInTouchMode = true
+                setInitialScale(100)
+                scrollBarStyle = View.SCROLLBARS_OUTSIDE_OVERLAY
+                isScrollbarFadingEnabled = true
+                
+                @SuppressLint("ClickableViewAccessibility")
+                setOnTouchListener { v, event ->
+                    v.parent.requestDisallowInterceptTouchEvent(true)
+                    if (event.action == android.view.MotionEvent.ACTION_UP) {
+                        v.performClick()
+                    }
+                    false
+                }
+
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
                 settings.apply {
                     javaScriptEnabled = true
                     domStorageEnabled = true
                     databaseEnabled = true
-                    setSupportZoom(isDesktopAgent)
-                    useWideViewPort = isDesktopAgent
-                    loadWithOverviewMode = isDesktopAgent
-                    userAgentString = if (isDesktopAgent) desktopUserAgent else mobileUserAgent
+                    setSupportZoom(false)
+                    builtInZoomControls = false
+                    displayZoomControls = false
+                    useWideViewPort = true
+                    loadWithOverviewMode = true
+                    userAgentString = mobileUserAgent
+                    mediaPlaybackRequiresUserGesture = false
+                    javaScriptCanOpenWindowsAutomatically = true
+                    mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                    allowFileAccess = true
+                    allowContentAccess = true
+                    setGeolocationEnabled(false)
+                    setOffscreenPreRaster(true)
                 }
                 
                 addJavascriptInterface(
@@ -262,13 +470,42 @@ fun HomeFeed(
                     "AdBlockerInterface"
                 )
 
+                webChromeClient = object : WebChromeClient() {
+                    private var mCustomView: View? = null
+
+                    override fun getDefaultVideoPoster(): Bitmap? {
+                        return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                    }
+
+                    override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                        android.util.Log.d("WebViewConsole", "${consoleMessage?.message()} -- From line ${consoleMessage?.lineNumber()} of ${consoleMessage?.sourceId()}")
+                        return true
+                    }
+
+                    override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                        if (mCustomView != null) { onHideCustomView(); return }
+                        mCustomView = view
+                        this@apply.visibility = View.GONE
+                        container.addView(mCustomView, FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        ))
+                    }
+                    override fun onHideCustomView() {
+                        if (mCustomView == null) return
+                        container.removeView(mCustomView)
+                        mCustomView = null
+                        this@apply.visibility = View.VISIBLE
+                    }
+                }
+
                 webViewClient = object : WebViewClient() {
-                    @Deprecated("Deprecated in Java")
                     override fun shouldInterceptRequest(
                         view: WebView?,
                         url: String?
                     ): WebResourceResponse? {
                         if (isAdBlockActive && url != null && AdBlocker.isAdUrl(url)) {
+                            android.util.Log.d("AdBlocker", "Blocked: $url")
                             view?.post { onAdBlocked() }
                             return WebResourceResponse(
                                 "text/plain",
@@ -285,6 +522,7 @@ fun HomeFeed(
                     ): WebResourceResponse? {
                         val url = request?.url?.toString()
                         if (isAdBlockActive && url != null && AdBlocker.isAdUrl(url)) {
+                            android.util.Log.d("AdBlocker", "Blocked: $url")
                             view?.post { onAdBlocked() }
                             return WebResourceResponse(
                                 "text/plain",
@@ -300,6 +538,7 @@ fun HomeFeed(
                         if (isAdBlockActive) {
                             view?.evaluateJavascript(Trans.AD_BLOCK_SCRIPT, null)
                         }
+                        view?.evaluateJavascript(Trans.VIDEO_SCALING_SCRIPT, null)
                     }
 
                     override fun onLoadResource(view: WebView?, url: String?) {
@@ -321,8 +560,10 @@ fun HomeFeed(
                         return false
                     }
                 }
-                loadUrl("https://www.youtube.com")
+                loadUrl("https://m.youtube.com?app=m&persist_app=1")
             }
+            container.addView(webView)
+            container
         },
         modifier = Modifier.fillMaxSize()
     )
@@ -333,21 +574,24 @@ fun HomeFeed(
 fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
     var homeWebView by remember { mutableStateOf<WebView?>(null) }
-    var currentUrl by remember { mutableStateOf("https://www.youtube.com") }
-    var isAdBlockActive by remember { mutableStateOf(true) }
+    var currentUrl by remember { mutableStateOf("https://m.youtube.com?app=m&persist_app=1") }
+    
+    val sharedPrefs = remember { activity.getSharedPreferences("app_settings", Context.MODE_PRIVATE) }
+    var isAdBlockActive by remember { mutableStateOf(sharedPrefs.getBoolean("ad_block_active", true)) }
+    
     var blockedAdCount by remember { mutableIntStateOf(0) }
     var visualBlockedAdCount by remember { mutableIntStateOf(0) }
-    var isFullscreen by remember { mutableStateOf(false) }
-    var isDesktopAgent by remember { mutableStateOf(false) }
+    var isWebFullscreen by remember { mutableStateOf(false) }
+    var hideCustomViewAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     
     var playerState by remember { mutableStateOf(PlayerState.HIDDEN) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     
     var searchQuery by remember { mutableStateOf("") }
     var showHelpDialog by remember { mutableStateOf(false) }
-    var isSidebarVisible by remember { mutableStateOf(true) }
-    var isBangla by remember { mutableStateOf(true) }
-    var isDarkMode by remember { mutableStateOf(true) }
+    var isSidebarVisible by remember { mutableStateOf(false) }
+    var isBangla by remember { mutableStateOf(sharedPrefs.getBoolean("is_bangla", true)) }
+    var isDarkMode by remember { mutableStateOf(sharedPrefs.getBoolean("is_dark_mode", true)) }
     
     val focusRequester = remember { FocusRequester() }
     val context = LocalContext.current
@@ -367,7 +611,6 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
 
 
     // User Agent Constants
-    val desktopUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
     val mobileUserAgent = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36"
 
     // Multi-staged dynamic JavaScript injector for ad-blocking and skip acceleration
@@ -379,14 +622,28 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
         webViewInstance?.evaluateJavascript("if(window.setMiniPlayerMode) window.setMiniPlayerMode(${playerState == PlayerState.MINIMIZED});", null)
     }
 
-    // Handle user agent and viewport adjustments
-    LaunchedEffect(isDesktopAgent, webViewInstance) {
+    // Handle viewport adjustments for Mobile (Force Mobile View)
+    LaunchedEffect(webViewInstance) {
         webViewInstance?.let { webView ->
             if (playerState != PlayerState.HIDDEN) {
-                webView.settings.userAgentString = if (isDesktopAgent) desktopUserAgent else mobileUserAgent
-                webView.settings.useWideViewPort = isDesktopAgent
-                webView.settings.loadWithOverviewMode = isDesktopAgent
-                webView.reload()
+                if (webView.settings.userAgentString != mobileUserAgent) {
+                    webView.settings.userAgentString = mobileUserAgent
+                    webView.settings.useWideViewPort = true
+                    webView.settings.loadWithOverviewMode = true
+                    
+                    CookieManager.getInstance().flush()
+                    
+                    val currentUrl = webView.url ?: ""
+                    val mobileParam = "app=m&persist_app=1"
+
+                    if (!currentUrl.contains("m.youtube.com") && currentUrl.contains("www.youtube.com")) {
+                        var newUrl = currentUrl.replace("www.youtube.com", "m.youtube.com")
+                        newUrl += if (newUrl.contains("?")) "&$mobileParam" else "?$mobileParam"
+                        webView.loadUrl(newUrl)
+                    } else if (currentUrl.isEmpty() || currentUrl == "about:blank") {
+                        webView.loadUrl("https://m.youtube.com?$mobileParam")
+                    }
+                }
             }
         }
     }
@@ -396,16 +653,10 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
     // Capture hardware Back button clicks on Android / Google TV remotes smoothly
     BackHandler(enabled = true) {
         val currentTime = System.currentTimeMillis()
-        if (isFullscreen) {
-            if (currentTime - lastBackPressTime < 1500) {
-                isFullscreen = false
-            } else {
-                if (webViewInstance?.canGoBack() == true) {
-                    webViewInstance?.goBack()
-                } else {
-                    isFullscreen = false
-                }
-            }
+        if (isWebFullscreen) {
+            hideCustomViewAction?.invoke()
+        } else if (isSidebarVisible) {
+            isSidebarVisible = false
         } else if (playerState == PlayerState.EXPANDED) {
             if (webViewInstance?.canGoBack() == true) {
                 webViewInstance?.goBack()
@@ -430,7 +681,7 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
             modifier = modifier
                 .fillMaxSize()
                 .onKeyEvent { event ->
-                    if (event.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN && !isFullscreen) {
+                    if (event.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN) {
                         when (event.nativeKeyEvent.keyCode) {
                             android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
                                 if (!isSidebarVisible) {
@@ -448,12 +699,7 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                 },
             containerColor = spaceBlack,
             bottomBar = {
-                Spacer(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(Color.Black)
-                        .windowInsetsBottomHeight(WindowInsets.navigationBars)
-                )
+                // No bottom bar to keep single column layout clean
             }
         ) { paddingValues ->
             Box(
@@ -466,9 +712,9 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                     modifier = Modifier
                         .fillMaxSize()
                 ) {
-                    // Header (Visible when not in fullscreen or when player is minimized)
+                    // Header (Visible when player is not expanded)
                     AnimatedVisibility(
-                        visible = !isFullscreen,
+                        visible = playerState != PlayerState.EXPANDED,
                         enter = expandVertically() + fadeIn(),
                         exit = shrinkVertically() + fadeOut()
                     ) {
@@ -507,28 +753,6 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                                     tagId = "action_refresh_button",
                                     isDarkMode = isDarkMode
                                 )
-                                
-                                Spacer(modifier = Modifier.width(8.dp))
-                                
-                                // Cinema Fullscreen Button
-                                FocusableCinemaButton(
-                                    text = if (isFullscreen) trans.exitFullscreenText else trans.cinemaFullscreenText,
-                                    containerColor = if (isFullscreen) ytRed else cardGray,
-                                    onClick = { isFullscreen = !isFullscreen },
-                                    tagId = "cinema_stage_button",
-                                    focusBorderColor = if (isFullscreen) Color.White else ytRed
-                                )
-
-                                if (playerState == PlayerState.EXPANDED) {
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    FocusableIconButton(
-                                        imageVector = if (isFullscreen) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
-                                        contentDescription = "Toggle Fullscreen",
-                                        onClick = { isFullscreen = !isFullscreen },
-                                        tagId = "toggle_fullscreen_button",
-                                        isDarkMode = isDarkMode
-                                    )
-                                }
                             }
                         }
                     }
@@ -536,7 +760,7 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                     Row(modifier = Modifier.fillMaxSize()) {
                         // Side-by-side Sidebar
                         AnimatedVisibility(
-                            visible = isSidebarVisible && !isFullscreen,
+                            visible = isSidebarVisible,
                             enter = slideInHorizontally(animationSpec = tween(300)) { -it } + fadeIn(),
                             exit = slideOutHorizontally(animationSpec = tween(300)) { -it } + fadeOut()
                         ) {
@@ -551,15 +775,22 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                                 SidebarContent(
                                     trans = trans,
                                     isAdBlockActive = isAdBlockActive,
-                                    onAdBlockActiveChange = { isAdBlockActive = it },
-                                    isDesktopAgent = isDesktopAgent,
-                                    onDesktopAgentChange = { isDesktopAgent = it },
+                                    onAdBlockActiveChange = { active ->
+                                        isAdBlockActive = active
+                                        sharedPrefs.edit().putBoolean("ad_block_active", active).apply()
+                                    },
                                     isBangla = isBangla,
-                                    onBanglaChange = { isBangla = it },
+                                    onBanglaChange = { 
+                                        isBangla = it
+                                        sharedPrefs.edit().putBoolean("is_bangla", it).apply()
+                                    },
                                     isDarkMode = isDarkMode,
-                                    onDarkModeChange = { isDarkMode = it },
+                                    onDarkModeChange = { 
+                                        isDarkMode = it
+                                        sharedPrefs.edit().putBoolean("is_dark_mode", it).apply()
+                                    },
                                     onHomeClick = {
-                                        currentUrl = "https://www.youtube.com"
+                                        currentUrl = "https://m.youtube.com?app=m&persist_app=1"
                                         homeWebView?.loadUrl(currentUrl)
                                     },
                                     onHelpClick = { showHelpDialog = true },
@@ -578,12 +809,9 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(if (isFullscreen) 0.dp else 8.dp)
-                                .then(
-                                    if (!isFullscreen) Modifier.border(2.dp, shieldGreen, RoundedCornerShape(12.dp))
-                                    else Modifier
-                                )
-                                .clip(RoundedCornerShape(if (isFullscreen) 0.dp else 12.dp))
+                                .padding(8.dp)
+                                .border(2.dp, shieldGreen, RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .onFocusChanged { 
                                     if (it.isFocused) {
                                         homeWebView?.requestFocus()
@@ -603,15 +831,17 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                             HomeFeed(
                                 isActive = playerState != PlayerState.EXPANDED,
                                 isAdBlockActive = isAdBlockActive,
-                                isDesktopAgent = isDesktopAgent,
                                 onAdBlocked = { blockedAdCount++ },
                                 onVisualAdBlocked = { visualBlockedAdCount++ },
                                 onVideoClick = { url ->
                                     val wasHidden = playerState == PlayerState.HIDDEN
-                                    currentUrl = url
+                                    val mobileParam = "app=m&persist_app=1"
+                                    val finalUrl = if (url.contains("?")) "$url&$mobileParam" else "$url?$mobileParam"
+                                    
+                                    currentUrl = finalUrl
                                     playerState = PlayerState.EXPANDED
                                     if (!wasHidden) {
-                                        webViewInstance?.loadUrl(url)
+                                        webViewInstance?.loadUrl(finalUrl)
                                     }
                                 },
                                 onWebViewCreated = { homeWebView = it }
@@ -637,14 +867,14 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                 )
                 val playerHeight by animateDpAsState(
                     targetValue = if (playerState == PlayerState.EXPANDED) {
-                        if (isFullscreen) safeHeight else (safeHeight - headerHeight)
+                        (safeHeight - headerHeight)
                     } else miniPlayerHeight,
                     animationSpec = tween(400)
                 )
                 
                 val targetOffsetX = if (playerState == PlayerState.EXPANDED) 0.dp else (screenWidth - miniPlayerWidth - 16.dp)
                 val targetOffsetY = if (playerState == PlayerState.EXPANDED) {
-                    if (isFullscreen) 0.dp else headerHeight
+                    headerHeight
                 } else (safeHeight - miniPlayerHeight - 16.dp - 80.dp)
 
                 val playerOffsetX by animateDpAsState(targetValue = targetOffsetX, animationSpec = tween(400))
@@ -658,11 +888,8 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                         modifier = Modifier
                             .offset(playerOffsetX, playerOffsetY)
                             .size(playerWidth, playerHeight)
-                            .clip(
-                                if (isFullscreen && playerState == PlayerState.EXPANDED) RoundedCornerShape(
-                                    0.dp
-                                ) else RoundedCornerShape(12.dp)
-                            )
+                            .padding(if (playerState == PlayerState.EXPANDED) 8.dp else 0.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(Color.Black)
                             .shadow(if (playerState == PlayerState.MINIMIZED) 8.dp else 0.dp)
                             .then(
@@ -671,7 +898,7 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                                 } else Modifier
                             )
                             .pointerInput(playerState) {
-                                if (playerState == PlayerState.EXPANDED && !isFullscreen) {
+                                if (playerState == PlayerState.EXPANDED) {
                                     detectDragGestures(
                                         onDrag = { change, dragAmount ->
                                             if (dragAmount.y > 50) { // Swipe down threshold
@@ -691,41 +918,97 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                                 }
                             }
                             .border(
-                                width = if (isFullscreen) 0.dp else if (isWebViewContainerFocused) 3.dp else 1.dp,
-                                brush = Brush.linearGradient(
-                                    if (isWebViewContainerFocused) listOf(ytRed, shieldGreen)
-                                    else listOf(Color.Gray.copy(alpha = 0.3f), Color.Transparent)
-                                ),
-                                shape = if (isFullscreen && playerState == PlayerState.EXPANDED) RoundedCornerShape(
-                                    0.dp
-                                ) else RoundedCornerShape(12.dp)
+                                width = if (isWebViewContainerFocused) 3.dp else 2.dp,
+                                color = if (isWebViewContainerFocused) ytRed else shieldGreen,
+                                shape = RoundedCornerShape(12.dp)
                             )
                     ) {
                         AndroidView(
                             factory = { ctx ->
-                                WebView(ctx).apply {
-                                    webViewInstance = this
-                                    layoutParams = android.view.ViewGroup.LayoutParams(
-                                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                                val container = FrameLayout(ctx).apply {
+                                    layoutParams = ViewGroup.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.MATCH_PARENT
                                     )
+                                }
+                                val webView = WebView(ctx).apply {
+                                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                                    webViewInstance = this
+                                    layoutParams = FrameLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.MATCH_PARENT
+                                    )
+
+                                    setInitialScale(100)
 
                                     settings.apply {
                                         javaScriptEnabled = true
                                         domStorageEnabled = true
                                         databaseEnabled = true
+                                        userAgentString = mobileUserAgent
                                         mediaPlaybackRequiresUserGesture = false
                                         mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                                         cacheMode = WebSettings.LOAD_DEFAULT
                                         useWideViewPort = true
                                         loadWithOverviewMode = true
-                                        setSupportZoom(true)
-                                        builtInZoomControls = true
+                                        setSupportZoom(false)
+                                        builtInZoomControls = false
                                         displayZoomControls = false
+                                        allowFileAccess = true
+                                        allowContentAccess = true
+                                        javaScriptCanOpenWindowsAutomatically = true
+                                        setOffscreenPreRaster(true)
                                     }
 
                                     isFocusable = true
                                     isFocusableInTouchMode = true
+
+                                    @SuppressLint("ClickableViewAccessibility")
+                                    setOnTouchListener { v, event ->
+                                        v.parent.requestDisallowInterceptTouchEvent(true)
+                                        if (event.action == android.view.MotionEvent.ACTION_UP) {
+                                            v.performClick()
+                                        }
+                                        false
+                                    }
+
+                                    webChromeClient = object : WebChromeClient() {
+                                        private var mCustomView: View? = null
+                                        private var mCustomViewCallback: CustomViewCallback? = null
+
+                                        override fun getDefaultVideoPoster(): Bitmap? {
+                                            return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                                        }
+
+                                        override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                                            if (mCustomView != null) {
+                                                onHideCustomView()
+                                                return
+                                            }
+                                            mCustomView = view
+                                            mCustomViewCallback = callback
+                                            
+                                            isWebFullscreen = true
+                                            hideCustomViewAction = { onHideCustomView() }
+                                            
+                                            this@apply.visibility = View.GONE
+                                            container.addView(mCustomView, FrameLayout.LayoutParams(
+                                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                                ViewGroup.LayoutParams.MATCH_PARENT
+                                            ))
+                                        }
+
+                                        override fun onHideCustomView() {
+                                            if (mCustomView == null) return
+                                            
+                                            container.removeView(mCustomView)
+                                            mCustomView = null
+                                            mCustomViewCallback?.onCustomViewHidden()
+                                            isWebFullscreen = false
+                                            hideCustomViewAction = null
+                                            this@apply.visibility = View.VISIBLE
+                                        }
+                                    }
 
                                     webViewClient = object : WebViewClient() {
                                         @Deprecated("Deprecated in Java")
@@ -734,6 +1017,7 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                                             url: String?
                                         ): WebResourceResponse? {
                                             if (isAdBlockActive && url != null && AdBlocker.isAdUrl(url)) {
+                                                android.util.Log.d("AdBlocker", "Blocked (Player): $url")
                                                 view?.post { blockedAdCount++ }
                                                 return WebResourceResponse(
                                                     "text/plain",
@@ -750,6 +1034,7 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                                         ): WebResourceResponse? {
                                             val url = request?.url?.toString()
                                             if (isAdBlockActive && url != null && AdBlocker.isAdUrl(url)) {
+                                                android.util.Log.d("AdBlocker", "Blocked (Player): $url")
                                                 view?.post { blockedAdCount++ }
                                                 return WebResourceResponse(
                                                     "text/plain",
@@ -765,6 +1050,7 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                                             if (isAdBlockActive) {
                                                 view?.evaluateJavascript(adBlockScript, null)
                                             }
+                                            view?.evaluateJavascript(Trans.VIDEO_SCALING_SCRIPT, null)
                                         }
 
                                         override fun onLoadResource(view: WebView?, url: String?) {
@@ -785,9 +1071,14 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
 
                                     loadUrl(currentUrl)
                                 }
+                                container.addView(webView)
+                                container
                             },
-                            update = { webView ->
-                                webViewInstance = webView
+                            update = { container ->
+                                val webView = container.getChildAt(0) as? WebView
+                                if (webView != null) {
+                                    webViewInstance = webView
+                                }
                             },
                             modifier = Modifier
                                 .fillMaxSize()
@@ -866,7 +1157,6 @@ fun MainScreen(activity: ComponentActivity, modifier: Modifier = Modifier) {
                                 HelpRow(trans.guideKeyDpad, trans.guideKeyDpadDesc, isDarkMode = isDarkMode)
                                 HelpRow(trans.guideKeyOk, trans.guideKeyOkDesc, isDarkMode = isDarkMode)
                                 HelpRow(trans.guideKeyBack, trans.guideKeyBackDesc, isDarkMode = isDarkMode)
-                                HelpRow(trans.guideDesktopView, trans.guideDesktopViewDesc, isDarkMode = isDarkMode)
                             }
 
                             Spacer(modifier = Modifier.height(20.dp))
@@ -890,8 +1180,6 @@ fun SidebarContent(
     trans: Trans,
     isAdBlockActive: Boolean,
     onAdBlockActiveChange: (Boolean) -> Unit,
-    isDesktopAgent: Boolean,
-    onDesktopAgentChange: (Boolean) -> Unit,
     isBangla: Boolean,
     onBanglaChange: (Boolean) -> Unit,
     isDarkMode: Boolean,
@@ -938,13 +1226,13 @@ fun SidebarContent(
                 Text(
                     text = "${trans.blockedAdsCountText}$blockedAdCount",
                     color = textLight,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "${trans.visualBlockedAdsCountText}$visualBlockedAdCount",
                     color = textMuted,
-                    fontSize = 9.sp
+                    fontSize = 10.sp
                 )
             }
         }
@@ -969,16 +1257,6 @@ fun SidebarContent(
             isDarkMode = isDarkMode
         )
 
-        SidebarButton(
-            text = if (isBangla) "প্রিয় ভিডিও" else "Favorites",
-            icon = Icons.Default.Star,
-            isSelected = false,
-            isExpanded = true,
-            onClick = { /* Favorites Action */ },
-            tagId = "sidebar_fav_btn",
-            isDarkMode = isDarkMode
-        )
-
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
@@ -997,17 +1275,6 @@ fun SidebarContent(
             activeColor = shieldGreen,
             isExpanded = true,
             tagId = "switch_adblock",
-            isDarkMode = isDarkMode
-        )
-
-        SidebarSwitchRow(
-            title = trans.desktopViewTitle,
-            subtitle = if (isDesktopAgent) trans.desktopViewSubActive else trans.desktopViewSubInactive,
-            checked = isDesktopAgent,
-            onCheckedChange = onDesktopAgentChange,
-            activeColor = ytRed,
-            isExpanded = true,
-            tagId = "switch_desktop",
             isDarkMode = isDarkMode
         )
 
